@@ -190,10 +190,11 @@ services:
       retries: 15
 
   tests:
-    image: eigenpost-go
-    build:
-      context: ../docker
-      dockerfile: go.Dockerfile
+    # The plain Go image docker/go.Dockerfile starts from (keep the two alike): the tests need no
+    # hot reload, and building that image's air took most of a minute on every CI run. Debian, not
+    # Alpine, so `go test -race` has cgo.
+    image: golang:1.27
+    working_dir: /src
     volumes:
       - .:/src
       - go-mod:/go/pkg/mod
