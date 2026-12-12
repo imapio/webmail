@@ -49,6 +49,7 @@ jobs:
   # a page per file), so dividing it is what shortens it. `frontend` waits for both; it is the check
   # the branches require.
   frontend-checks:
+    name: 'frontend: types, lint, admin app'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,6 +78,7 @@ jobs:
         run: node scripts/i18n-check.ts --complete
 
   frontend-tests:
+    name: 'frontend: tests ${{ matrix.part }} of 3'
     runs-on: ubuntu-latest
     strategy:
       # Every part reports, so one failing part doesn't hide another's failures.
@@ -98,6 +100,7 @@ jobs:
         working-directory: frontend
         run: timeout 600 pnpm exec vitest run --shard=${{ matrix.part }}/3
 
+  # Named plainly frontend: the branches require a check by that name.
   frontend:
     needs: [frontend-checks, frontend-tests]
     # It runs even when a part failed, so that it fails too instead of being skipped: a skipped
