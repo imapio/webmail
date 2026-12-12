@@ -44,7 +44,11 @@ jobs:
         working-directory: backend
         run: go test -race ./...
 
-  frontend:
+  # The frontend's checks and its tests run side by side, the tests split in three: on a runner's few
+  # cores the whole suite took two to three minutes, all of it real work (rendering, accessible names,
+  # a page per file), so dividing it is what shortens it. `frontend` waits for both; it is the check
+  # the branches require.
+  frontend-checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,24 +75,86 @@ jobs:
       - name: Translations complete
         working-directory: frontend
         run: node scripts/i18n-check.ts --complete
+
+  frontend-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      # Every part reports, so one failing part doesn't hide another's failures.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          # The pnpm version is the frontend's packageManager; the root has no package.json.
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Test
         working-directory: frontend
-        run: timeout 600 pnpm exec vitest run
+        run: timeout 600 pnpm exec vitest run --shard=${{ matrix.part }}/3
+
+  frontend:
+    needs: [frontend-checks, frontend-tests]
+    # It runs even when a part failed, so that it fails too instead of being skipped: a skipped
+    # required check would let the merge through.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checks and every test part passed
+        run: |
+          [ "${{ needs.frontend-checks.result }}" = success ] && [ "${{ needs.frontend-tests.result }}" = success ]
 
   integration:
     runs-on: ubuntu-latest
+    env:
+      # The test mail server is Eigenpost's mox build (Sieve, ManageSieve, SORT, CalDAV, system mailboxes and send
+      # keys, localserve's -hostname and -shorttimers, the client's address from a trusted proxy, the identity
+      # service, device profiles), at the fork commit the tests were written against.
+      MOX_REF: d3a8c83c0532b289bbb0fd97f7f5513cde7e3a0b
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The test mail server is Eigenpost's mox build (Sieve, ManageSieve, SORT, CalDAV, system mailboxes and send
-      # keys, localserve's -hostname and -shorttimers, the client's address from a trusted proxy, the identity service, device profiles), at the commit the tests were
-      # written against.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # mox is built once per commit and kept: building it took most of a minute on every run.
+      - name: Eigenpost's mox, as built before
+        id: mox
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mox-image.tar
+          key: mox-image-${{ env.MOX_REF }}
+      - if: steps.mox.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/mox
-          ref: d3a8c83c0532b289bbb0fd97f7f5513cde7e3a0b
+          ref: ${{ env.MOX_REF }}
           path: mox-src
       - name: Build Eigenpost's mox
-        run: make mox-image MOX_SRC=mox-src
+        if: steps.mox.outputs.cache-hit != 'true'
+        run: |
+          make mox-image MOX_SRC=mox-src
+          docker save eigenpost-mox:sieve -o mox-image.tar
+      - name: Load Eigenpost's mox
+        if: steps.mox.outputs.cache-hit == 'true'
+        run: docker load -i mox-image.tar
+      # The tests container's Go modules and build cache (with the race detector's), kept between runs while
+      # the dependencies stay the same: downloading and compiling them took over a minute on every run.
+      - name: Go caches, as left before
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .go-cache/mod
+            .go-cache/build
+          key: go-test-${{ hashFiles('backend/go.sum') }}
+          restore-keys: go-test-
+      # The volumes `make test-integration` would otherwise create empty, on the cached folders.
+      - name: Go caches into the test stack
+        run: |
+          mkdir -p .go-cache/mod .go-cache/build
+          docker volume create --opt type=none --opt o=bind --opt device="$PWD/.go-cache/mod" imapio-go-mod
+          docker volume create --opt type=none --opt o=bind --opt device="$PWD/.go-cache/build" imapio-go-build
       # The tests run in a container on the test stack's own network, as `make test-integration` does.
       - name: Test
         run: make test-integration
