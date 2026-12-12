@@ -39,11 +39,26 @@ func TestMailAdminChecksNeverBlock(t *testing.T) {
 	}
 	waitFor(t, "the background checks to reach the mail server", func() bool { return f.fake.ChecksWaiting() == parallelChecks })
 
+	// The checks stay held until release below, so a page that waited on one would never answer: each
+	// must answer while they are held. The deadline only turns that wait into a failure, it is no speed
+	// limit: the overview alone makes some fifteen calls to the mail server, which a loaded machine
+	// running the race detector has taken over a second to finish.
 	for _, path := range []string{"/api/v1/admin/domains", "/api/v1/admin/domains/example.org/records", "/api/v1/admin/overview", "/api/v1/admin/mailboxes?domain=example.org"} {
-		start := time.Now()
-		status, object, _ := f.do(adminID, http.MethodGet, path, nil)
-		if took := time.Since(start); status != http.StatusOK || took > time.Second {
-			t.Errorf("GET %s = %d %v in %v while checks wait", path, status, object, took)
+		answered := make(chan *httptest.ResponseRecorder, 1)
+		go func() {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req = req.WithContext(withUserContext(req.Context(), auth.User{ID: adminID}))
+			rec := httptest.NewRecorder()
+			f.handler.ServeHTTP(rec, req)
+			answered <- rec
+		}()
+		select {
+		case rec := <-answered:
+			if rec.Code != http.StatusOK {
+				t.Errorf("GET %s = %d %s while checks wait", path, rec.Code, rec.Body)
+			}
+		case <-time.After(30 * time.Second):
+			t.Fatalf("GET %s waited on the held checks", path)
 		}
 	}
 	if got := f.list("/api/v1/admin/domains"); got[0].(map[string]any)["ready"] != nil {

@@ -3,7 +3,7 @@
  * means; the mail server dialog's Test and Find; System emails' sender without sign-in; the admin app's addresses
  * kept on the host in use, their records and their reach; the keys.
  */
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -75,6 +75,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // Unmount first, so a host probe a screen starts as the test ends still gets its stand-in.
+  cleanup()
   vi.unstubAllGlobals()
   openOn('http://localhost:3000/')
 })

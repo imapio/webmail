@@ -4,7 +4,7 @@
  * first administrator, who may sign in, the admin app's addresses and their records, then Ready, which
  * opens the admin app signed in at its address. Someone else finishing first sends this one to sign in.
  */
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, enterSetupCode, getSession, getSettings, getSetup, handoff, listAccounts, putSetting, setupAdministrator, setupServer } from '@eigenpost/api'
@@ -56,6 +56,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // Unmount first: a test that ends as the next step shows would otherwise start that step's host
+  // probe after its stand-in is gone.
+  cleanup()
   vi.unstubAllGlobals()
   openOn('http://localhost:3000/')
 })

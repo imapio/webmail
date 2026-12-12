@@ -13,7 +13,13 @@ vi.mock('@/hooks/use-send-message', () => ({
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api')
-  return { ...actual, saveDraft: vi.fn() }
+  return {
+    ...actual,
+    saveDraft: vi.fn(),
+    // Address suggestions load the person's contacts and the account's correspondents: none here.
+    listContacts: () => Promise.resolve([]),
+    fetchCorrespondents: () => Promise.resolve([]),
+  }
 })
 
 import { useSendMessage } from '@/hooks/use-send-message'

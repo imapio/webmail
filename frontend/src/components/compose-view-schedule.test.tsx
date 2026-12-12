@@ -16,6 +16,9 @@ vi.mock('@/lib/api', async () => {
     sendMessage: vi.fn(),
     scheduleMessage: vi.fn(),
     cancelScheduled: vi.fn(),
+    // Address suggestions load the person's contacts and the account's correspondents: none here.
+    listContacts: () => Promise.resolve([]),
+    fetchCorrespondents: () => Promise.resolve([]),
   }
 })
 
