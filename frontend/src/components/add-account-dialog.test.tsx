@@ -4,14 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AddAccountDialog } from '@/components/add-account-dialog'
 import { ApiError } from '@/lib/api'
 
-vi.mock('@/lib/api', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api')
+// The client itself, which `@/lib/api` re-exports: the dialog's provider hook comes from the shared
+// session package and imports it directly.
+vi.mock('@eigenpost/api', async () => {
+  const actual = await vi.importActual<typeof import('@eigenpost/api')>('@eigenpost/api')
   return {
     ...actual,
     addAccount: vi.fn(),
     addAccountByEmail: vi.fn(),
     // No providers set up here.
-    getAuthOptions: () => Promise.resolve({ forgotPassword: false, providers: [], signIn: [], addAccount: [] }),
+    getAuthOptions: () =>
+      Promise.resolve({ forgotPassword: false, providers: [], signIn: [], addAccount: [], turnstile: null, passkeys: false }),
   }
 })
 

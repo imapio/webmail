@@ -31,6 +31,8 @@ vi.mock('@/lib/api', async () => {
     requestCalendarAccess: vi.fn(),
     importCalendar: vi.fn(),
     downloadAuthorizedFile: vi.fn(),
+    // A mailbox without app passwords of its own: a phone syncs through the setup link.
+    listAppPasswords: () => Promise.resolve({ appPasswords: false, items: [] }),
   }
 })
 

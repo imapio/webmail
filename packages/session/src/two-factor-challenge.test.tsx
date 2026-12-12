@@ -15,6 +15,9 @@ vi.mock('@eigenpost/api', async () => {
     ...actual,
     completeTwoFactorLogin: vi.fn(),
     getSession: vi.fn(),
+    // The password step's form asks which providers are on: none here.
+    getAuthOptions: () =>
+      Promise.resolve({ forgotPassword: false, providers: [], signIn: [], addAccount: [], turnstile: null, passkeys: false }),
   }
 })
 
