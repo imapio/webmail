@@ -24,6 +24,8 @@ vi.mock('@/lib/api', async () => {
     replaceDraft: vi.fn(),
     deleteDraft: vi.fn(),
     fetchCorrespondents: vi.fn(),
+    // Address suggestions also load the person's contacts: none here.
+    listContacts: () => Promise.resolve([]),
   }
 })
 

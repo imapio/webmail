@@ -46,6 +46,9 @@ vi.mock('@eigenpost/api', async () => {
     listCalendarSubscriptions: () => Promise.resolve([]),
     // The sign-in screen asks which providers are on: none here.
     getAuthOptions: () => Promise.resolve({ forgotPassword: false, providers: [], signIn: [], addAccount: [] }),
+    // Compose's address suggestions load the contacts and the account's correspondents: none here.
+    listContacts: () => Promise.resolve([]),
+    fetchCorrespondents: () => Promise.resolve([]),
   }
 })
 

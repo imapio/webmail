@@ -38,6 +38,9 @@ vi.mock('@/lib/api', async () => {
     setRecoveryAddress: vi.fn(),
     verifyAction: vi.fn(),
     verifyTwoFactor: vi.fn(),
+    // The Devices row lists the accounts and the chosen one's app passwords: one without them here.
+    listAccounts: () => Promise.resolve([]),
+    listAppPasswords: () => Promise.resolve({ appPasswords: false, items: [] }),
   }
 })
 

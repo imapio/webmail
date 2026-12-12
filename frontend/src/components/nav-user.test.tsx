@@ -15,11 +15,16 @@ vi.mock('@/hooks/use-session', () => ({
   useSession: vi.fn(),
 }))
 
-vi.mock('@/lib/api', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api')
+// The client itself, which `@/lib/api` re-exports: the add-account dialog's provider hook comes
+// from the shared session package and imports it directly.
+vi.mock('@eigenpost/api', async () => {
+  const actual = await vi.importActual<typeof import('@eigenpost/api')>('@eigenpost/api')
   return {
     ...actual,
     logout: vi.fn(),
+    // No providers set up here.
+    getAuthOptions: () =>
+      Promise.resolve({ forgotPassword: false, providers: [], signIn: [], addAccount: [], turnstile: null, passkeys: false }),
   }
 })
 
